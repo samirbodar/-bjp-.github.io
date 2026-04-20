@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BJP</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #ff9933 0%, #fff 50%, #138808 100%);
+    min-height: 100vh;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 16px;
+}
+.wrapper {
+    max-width: 520px; width: 100%;
+    background: white; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.canvas-wrap { position: relative; width: 100%; background: #f5f5f5; }
+canvas { width: 100%; height: auto; display: block; }
+#loadingMsg {
+    padding: 50px; text-align: center;
+    color: #ff9933; font-weight: bold; font-size: 16px;
+}
+.controls {
+    padding: 16px;
+    background: #fffaf5;
+    border-top: 3px solid #ff9933;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.btn-upload {
+    width: 100%;
+    background: linear-gradient(135deg, #ff9933, #e67e00);
+    color: white; padding: 13px; font-size: 15px; font-weight: 700;
+    border-radius: 12px; border: none; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(255,153,51,0.35); transition: transform 0.15s;
+}
+.btn-upload:hover { transform: translateY(-1px); }
+.photo-status { font-size: 12px; color: #888; text-align: center; margin-top: -4px; }
+.name-row input {
+    width: 100%; padding: 12px 14px;
+    border: 2px solid #ff9933; border-radius: 12px;
+    font-size: 15px; outline: none; transition: border-color 0.2s;
+    font-family: inherit;
+}
+.name-row input:focus { border-color: #e67e00; }
+.btn-download {
+    width: 100%;
+    background: linear-gradient(135deg, #138808, #0c6605);
+    color: white; padding: 14px; font-size: 16px; font-weight: 700;
+    border-radius: 12px; border: none; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(19,136,8,0.35); transition: transform 0.15s;
+}
+.btn-download:hover { transform: translateY(-1px); }
+</style>
+</head>
+<body>
+<div class="wrapper">
+    <div id="loadingMsg">⏳ પોસ્ટર લોડ થઈ રહ્યો છે...</div>
+    <div class="canvas-wrap">
+        <canvas id="posterCanvas" style="display:none"></canvas>
+    </div>
+
+    <div class="controls">
+        <button class="btn-upload" onclick="document.getElementById('imgInput').click()">📸 ફોટો પસંદ કરો</button>
+        <input type="file" id="imgInput" style="display:none" accept="image/*" onchange="handleImage(event)">
+        <p class="photo-status" id="photoStatus">કોઈ ફોટો પસંદ નથી</p>
+
+        <div class="name-row">
+            <input type="text" id="nameInput" placeholder="તમારું નામ લખો..." oninput="drawCanvas()">
+        </div>
+
+        <button class="btn-download" onclick="downloadPoster()">📥 પોસ્ટર ડાઉનલોડ કરો</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('posterCanvas');
+const ctx    = canvas.getContext('2d');
+let userImg  = null;
+
+// ── Fixed positions — poster ને match કરેલ ──
+const PHOTO_X    = 24.5;  // % from left
+const PHOTO_Y    = 55.5;  // % from top
+const PHOTO_R    = 15;    // radius as % of width
+const NAME_X     = 24;    // % from left
+const NAME_Y     = 74;    // % from top
+const NAME_SIZE  = 4;     // font size % of width
+const NAME_COLOR = '#ffffff';
+
+const TEMPLATE_URL = 'https://plain-apac-prod-public.komododecks.com/202604/20/iOzFNfAyjTX5mpCsaXHe/image.jpg';
+const templateImg  = new Image();
+templateImg.crossOrigin = 'anonymous';
+templateImg.src = TEMPLATE_URL;
+templateImg.onload = () => {
+    document.getElementById('loadingMsg').style.display = 'none';
+    canvas.style.display = 'block';
+    canvas.width  = templateImg.naturalWidth;
+    canvas.height = templateImg.naturalHeight;
+    drawCanvas();
+};
+templateImg.onerror = () => {
+    document.getElementById('loadingMsg').innerHTML = '❌ ઇમેજ લોડ ન થઈ. ઇન્ટરનેટ તપાસો.';
+};
+
+function handleImage(e) {
+    const file = e.target.files[0]; if (!file) return;
+    document.getElementById('photoStatus').textContent = '✅ ' + file.name;
+    const reader = new FileReader();
+    reader.onload = ev => {
+        userImg = new Image();
+        userImg.onload = drawCanvas;
+        userImg.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function drawCanvas() {
+    if (!templateImg.complete || !templateImg.naturalWidth) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(templateImg, 0, 0);
+
+    const W = canvas.width, H = canvas.height;
+
+    if (userImg) {
+        const cx = W * (PHOTO_X / 100);
+        const cy = H * (PHOTO_Y / 100);
+        const r  = W * (PHOTO_R / 100);
+        const iw = userImg.naturalWidth;
+        const ih = userImg.naturalHeight;
+        const diameter = r * 2;
+
+        // Cover-fit: circle પૂરો ભરે
+        const scale = Math.max(diameter / iw, diameter / ih);
+        const sw = iw * scale;
+        const sh = ih * scale;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(userImg,
+            cx - sw / 2,
+            cy - sh / 2,
+            sw, sh
+        );
+        ctx.restore();
+    }
+
+
+    const name = document.getElementById('nameInput').value.trim();
+    if (name) {
+        const maxWidth = W * 0.38;
+        let fontSize = Math.round(W * (NAME_SIZE / 100));
+        ctx.font = `bold ${fontSize}px Arial`;
+        while (ctx.measureText(name).width > maxWidth && fontSize > 10) {
+            fontSize--;
+            ctx.font = `bold ${fontSize}px Arial`;
+        }
+        ctx.fillStyle    = NAME_COLOR;
+        ctx.textAlign    = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor   = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur    = fontSize * 0.3;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = fontSize * 0.08;
+        ctx.fillText(name, W * (NAME_X / 100), H * (NAME_Y / 100));
+        ctx.shadowColor = 'transparent';
+    }
+}
+
+function downloadPoster() {
+    try {
+        const a = document.createElement('a');
+        a.download = 'Poster_' + (document.getElementById('nameInput').value || 'output') + '.png';
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+    } catch(e) { alert('Error: ' + e.message); }
+}
+</script>
+</body>
+</html>
